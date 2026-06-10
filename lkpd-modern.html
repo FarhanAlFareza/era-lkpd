@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LKPD Interaktif - Era Komputasi Modern</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&display=swap');
+    
+    :root {
+      --primary: #6366f1;
+      --secondary: #10b981;
+      --accent: #f59e0b;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .glass {
+      background: rgba(255, 255, 255, 0.7);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .dark-glass {
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .animate-slideUp { animation: slideUp 0.5s ease-out forwards; }
+
+    .step-indicator.active {
+      background-color: var(--primary);
+      box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
+    }
+
+    .drop-zone {
+      transition: all 0.3s ease;
+    }
+
+    .drop-zone.over {
+      background: rgba(99, 102, 241, 0.1);
+      border-color: var(--primary);
+      transform: scale(1.02);
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    const Icon = ({ name, size = 20, className = "" }) => {
+      useEffect(() => { if (window.lucide) window.lucide.createIcons(); }, [name]);
+      return <i data-lucide={name} style={{ width: size, height: size }} className={className}></i>;
+    };
+
+    const Button = ({ children, onClick, variant = 'primary', className = "", disabled = false }) => {
+      const variants = {
+        primary: 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-indigo-200',
+        secondary: 'bg-emerald-500 text-white hover:bg-emerald-600 shadow-emerald-200',
+        outline: 'bg-transparent border-2 border-slate-200 text-slate-600 hover:bg-slate-50',
+        ghost: 'bg-transparent text-slate-500 hover:bg-slate-100'
+      };
+      return (
+        <button 
+          onClick={onClick} 
+          disabled={disabled}
+          className={`px-6 py-3 rounded-2xl font-bold transition-all active:scale-95 disabled:opacity-50 disabled:pointer-events-none shadow-lg ${variants[variant]} ${className}`}
+        >
+          {children}
+        </button>
+      );
+    };
+
+    /* ──── COMPONENTS ──── */
+
+    const Header = ({ step, student }) => (
+      <header className="fixed top-0 left-0 right-0 z-50 px-6 py-4 flex justify-between items-center bg-white/80 backdrop-blur-md border-b border-slate-100">
+        <div className="flex items-center gap-2">
+          <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white">
+            <Icon name="book-open" size={24} />
+          </div>
+          <div>
+            <h1 className="text-sm font-black uppercase tracking-tighter text-indigo-900 leading-none">LKPD Interaktif</h1>
+            <p className="text-[10px] font-bold text-slate-400 uppercase">Komputasi Modern</p>
+          </div>
+        </div>
+
+        {student.name && (
+          <div className="flex items-center gap-4">
+            <div className="hidden md:block text-right">
+              <p className="text-xs font-black text-slate-900 leading-none">{student.name}</p>
+              <p className="text-[10px] font-bold text-slate-400">{student.class}</p>
+            </div>
+            <div className="h-8 w-px bg-slate-200 hidden md:block"></div>
+            <div className="flex gap-1">
+              {[1, 2, 3, 4].map(s => (
+                <div key={s} className={`w-8 h-2 rounded-full transition-all duration-500 ${step >= s ? 'bg-indigo-500' : 'bg-slate-200'}`}></div>
+              ))}
+            </div>
+          </div>
+        )}
+      </header>
+    );
+
+    /* ──── SECTIONS ──── */
+
+    const Registration = ({ onStart }) => {
+      const [form, setForm] = useState({ name: '', class: '' });
+      return (
+        <div className="min-h-screen flex items-center justify-center p-6 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-indigo-100 via-slate-50 to-emerald-50">
+          <div className="max-w-md w-full glass rounded-[2.5rem] p-10 shadow-2xl border-4 border-white animate-slideUp">
+            <div className="text-center mb-10">
+              <div className="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center text-white mx-auto mb-6 shadow-2xl shadow-indigo-200 rotate-3 animate-bounce-slow">
+                <Icon name="user-plus" size={40} />
+              </div>
+              <h2 className="text-3xl font-black text-indigo-950 tracking-tighter">IDENTITAS SISWA</h2>
+              <p className="text-slate-500 font-medium">Lengkapi data untuk memulai misi.</p>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block ml-2">Nama Lengkap</label>
+                <input 
+                  type="text" 
+                  value={form.name}
+                  onChange={e => setForm({...form, name: e.target.value})}
+                  placeholder="Contoh: Budi Santoso"
+                  className="w-full bg-slate-100 border-none rounded-2xl p-4 font-bold text-slate-800 focus:ring-4 focus:ring-indigo-100 transition-all outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2 block ml-2">Kelas / Absen</label>
+                <input 
+                  type="text" 
+                  value={form.class}
+                  onChange={e => setForm({...form, class: e.target.value})}
+                  placeholder="Contoh: X-E6 / 08"
+                  className="w-full bg-slate-100 border-none rounded-2xl p-4 font-bold text-slate-800 focus:ring-4 focus:ring-indigo-100 transition-all outline-none"
+                />
+              </div>
+              <Button 
+                className="w-full py-5 text-lg mt-4" 
+                onClick={() => onStart(form)}
+                disabled={!form.name || !form.class}
+              >
+                MULAI BELAJAR 🚀
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    const CloudMissions = ({ onNext }) => {
+      const [items, setItems] = useState([
+        { id: 'i1', text: 'Sewa server & penyimpanan seperti lahan kosong digital.', type: 'IaaS' },
+        { id: 'i2', text: 'Aplikasi siap pakai di browser tanpa perlu instal apapun.', type: 'SaaS' },
+        { id: 'i3', text: 'Dapur koding lengkap untuk developer tanpa ribet infra.', type: 'PaaS' },
+        { id: 'i4', text: 'Contoh: Gmail, Google Drive, Canva, Zoom.', type: 'SaaS' },
+        { id: 'i5', text: 'Contoh: AWS EC2, Google Compute Engine.', type: 'IaaS' },
+        { id: 'i6', text: 'Contoh: Heroku, Firebase, App Engine.', type: 'PaaS' },
+      ].sort(() => Math.random() - 0.5));
+
+      const [buckets, setBuckets] = useState({ IaaS: [], PaaS: [], SaaS: [] });
+      const [dragged, setDragged] = useState(null);
+
+      const handleDrop = (type) => {
+        if (!dragged) return;
+        if (buckets[type].find(i => i.id === dragged.id)) return;
+        setBuckets(prev => ({ ...prev, [type]: [...prev[type], dragged] }));
+        setItems(prev => prev.filter(i => i.id !== dragged.id));
+        setDragged(null);
+      };
+
+      const checkAnswers = () => {
+        let score = 0;
+        Object.entries(buckets).forEach(([type, arr]) => {
+          arr.forEach(item => {
+            if (item.type === type) score += 1;
+          });
+        });
+        onNext(score);
+      };
+
+      return (
+        <div className="pt-24 pb-12 px-6 max-w-6xl mx-auto min-h-screen animate-slideUp">
+          <div className="text-center mb-8">
+            <span className="bg-indigo-100 text-indigo-600 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest">Misi 1</span>
+            <h2 className="text-4xl font-black text-indigo-950 mt-2 italic tracking-tighter uppercase">Cloud Explorer</h2>
+            <p className="text-slate-500 font-medium">Klasifikasikan definisi dan contoh ke model layanan Cloud yang tepat.</p>
+          </div>
+
+          <div className="grid lg:grid-cols-4 gap-8">
+            <div className="lg:col-span-1 space-y-3">
+              <div className="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-100 h-fit sticky top-24">
+                <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4">Item Tersisa ({items.length})</h4>
+                <div className="space-y-2">
+                  {items.map(item => {
+                    const colors = {
+                      IaaS: 'bg-blue-50 border-blue-100 text-blue-800 hover:border-blue-300',
+                      PaaS: 'bg-violet-50 border-violet-100 text-violet-800 hover:border-violet-300',
+                      SaaS: 'bg-emerald-50 border-emerald-100 text-emerald-800 hover:border-emerald-300'
+                    };
+                    return (
+                      <div 
+                        key={item.id}
+                        draggable
+                        onDragStart={() => setDragged(item)}
+                        className={`p-4 rounded-xl text-xs font-bold border cursor-move transition-all active:scale-95 hover:shadow-md ${colors[item.type]}`}
+                      >
+                        {item.text}
+                      </div>
+                    );
+                  })}
+                  {items.length === 0 && <p className="text-[10px] text-center italic text-slate-400 py-4">Semua item sudah ditempatkan!</p>}
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-3 grid md:grid-cols-3 gap-6">
+              {['IaaS', 'PaaS', 'SaaS'].map(type => (
+                <div 
+                  key={type}
+                  onDragOver={e => { e.preventDefault(); e.currentTarget.classList.add('over'); }}
+                  onDragLeave={e => e.currentTarget.classList.remove('over')}
+                  onDrop={e => { e.preventDefault(); e.currentTarget.classList.remove('over'); handleDrop(type); }}
+                  className={`drop-zone min-h-[400px] rounded-[2rem] border-4 border-dashed p-6 flex flex-col ${type==='IaaS'?'border-blue-200 bg-blue-50/30':type==='PaaS'?'border-violet-200 bg-violet-50/30':'border-emerald-200 bg-emerald-50/30'}`}
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className={`text-2xl font-black italic ${type==='IaaS'?'text-blue-600':type==='PaaS'?'text-violet-600':'text-emerald-600'}`}>{type}</h3>
+                    <Icon name={type==='IaaS'?'server':type==='PaaS'?'layers':'monitor'} className={type==='IaaS'?'text-blue-400':type==='PaaS'?'text-violet-400':'text-emerald-400'} />
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    {buckets[type].map(item => {
+                      const colors = {
+                        IaaS: 'bg-blue-50 border-blue-200 text-blue-900',
+                        PaaS: 'bg-violet-50 border-violet-200 text-violet-900',
+                        SaaS: 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      };
+                      const iconColors = {
+                        IaaS: 'text-blue-500',
+                        PaaS: 'text-violet-500',
+                        SaaS: 'text-emerald-500'
+                      };
+                      return (
+                        <div key={item.id} className={`p-3 rounded-xl text-[11px] font-bold shadow-sm border flex items-start gap-2 animate-pop ${colors[type]}`}>
+                          <Icon name="check-circle-2" size={12} className={`${iconColors[type]} mt-0.5 shrink-0`} />
+                          {item.text}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-12 flex justify-end">
+            <Button onClick={checkAnswers} variant="primary" disabled={items.length > 0}>
+              KONFIRMASI JAWABAN <Icon name="chevron-right" size={18} />
+            </Button>
+          </div>
+        </div>
+      );
+    };
+
+    const AIArchitect = ({ onNext }) => {
+      const [order, setOrder] = useState([
+        { id: 'ML', text: 'Machine Learning', desc: 'Belajar dari pola data' },
+        { id: 'GenAI', text: 'Generative AI', desc: 'Menciptakan konten baru' },
+        { id: 'AI', text: 'Artificial Intelligence', desc: 'Simulasi kecerdasan manusia' },
+        { id: 'DL', text: 'Deep Learning', desc: 'Jaringan saraf saraf tiruan' }
+      ].sort(() => Math.random() - 0.5));
+
+      const correctOrder = ['AI', 'ML', 'DL', 'GenAI'];
+
+      const move = (from, to) => {
+        const newOrder = [...order];
+        const item = newOrder.splice(from, 1)[0];
+        newOrder.splice(to, 0, item);
+        setOrder(newOrder);
+      };
+
+      const check = () => {
+        let score = 0;
+        order.forEach((item, index) => {
+          if (item.id === correctOrder[index]) score += 1;
+        });
+        onNext(score);
+      };
+
+      return (
+        <div className="pt-24 pb-12 px-6 max-w-4xl mx-auto min-h-screen animate-slideUp">
+          <div className="text-center mb-12">
+            <span className="bg-emerald-100 text-emerald-600 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest">Misi 2</span>
+            <h2 className="text-4xl font-black text-indigo-950 mt-2 italic tracking-tighter uppercase">AI Architect</h2>
+            <p className="text-slate-500 font-medium">Susun lapisan AI dari yang paling LUAS (atas) ke yang paling SPESIFIK (bawah).</p>
+          </div>
+
+          <div className="space-y-4">
+            {order.map((item, i) => (
+              <div 
+                key={item.id} 
+                className={`group relative h-24 bg-white rounded-[2rem] border-2 border-slate-100 shadow-xl transition-all hover:border-emerald-400 flex items-center px-8 gap-6`}
+                style={{ width: `${100 - (i * 8)}%`, margin: '0 auto' }}
+              >
+                <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-2xl flex items-center justify-center font-black text-xl border border-emerald-100 shadow-inner">
+                  {i + 1}
+                </div>
+                <div className="flex-1">
+                  <h4 className="text-xl font-black uppercase italic text-indigo-900 tracking-tighter leading-tight">{item.text}</h4>
+                  <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">{item.desc}</p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <button onClick={() => i > 0 && move(i, i - 1)} className="p-1 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-indigo-600"><Icon name="chevron-up" size={18} /></button>
+                  <button onClick={() => i < 3 && move(i, i + 1)} className="p-1 hover:bg-slate-100 rounded-lg transition-all text-slate-400 hover:text-indigo-600"><Icon name="chevron-down" size={18} /></button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-16 flex justify-center">
+            <Button onClick={check} variant="secondary" className="px-12 py-4">
+              SIMPAN STRUKTUR AI <Icon name="shield-check" size={18} />
+            </Button>
+          </div>
+        </div>
+      );
+    };
+
+    const FutureQuiz = ({ onNext }) => {
+      const questions = [
+        {
+          q: "Apa yang membedakan Agentic AI dari AI biasa?",
+          o: ["Hanya bisa balas chat", "Bisa berpikir dan menyelesaikan tugas mandiri", "Hanya ada di film fiksi"],
+          a: 1
+        },
+        {
+          q: "Hologram dan data digital yang menyatu dengan ruangan fisik disebut...",
+          o: ["Social Media", "Spatial Computing", "Quantum Mining"],
+          a: 1
+        },
+        {
+          q: "Skenario: Sebuah rumah sakit butuh simulasi obat baru yang sangat rumit dalam 1 menit. Teknologi apa yang paling cocok?",
+          o: ["Hybrid Quantum Cloud", "Harddisk Eksternal", "Word Processor"],
+          a: 0
+        },
+        {
+          q: "Netflix menggunakan fitur ini agar website tidak crash saat jutaan orang login bersamaan:",
+          o: ["Anti-Virus", "Auto-Scaling Cloud", "Monitor Besar"],
+          a: 1
+        }
+      ];
+
+      const [answers, setAnswers] = useState(Array(questions.length).fill(null));
+
+      const check = () => {
+        let score = 0;
+        answers.forEach((ans, i) => {
+          if (ans === questions[i].a) score += 2; // Tiap soal poin 2
+        });
+        onNext(score);
+      };
+
+      return (
+        <div className="pt-24 pb-12 px-6 max-w-4xl mx-auto min-h-screen animate-slideUp">
+          <div className="text-center mb-12">
+            <span className="bg-amber-100 text-amber-600 px-4 py-1 rounded-full text-xs font-black uppercase tracking-widest">Misi 3</span>
+            <h2 className="text-4xl font-black text-indigo-950 mt-2 italic tracking-tighter uppercase">Detektif Masa Depan</h2>
+            <p className="text-slate-500 font-medium">Uji wawasanmu tentang tren teknologi komputasi masa depan.</p>
+          </div>
+
+          <div className="space-y-8">
+            {questions.map((item, i) => (
+              <div key={i} className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-lg">
+                <h4 className="text-sm font-black uppercase tracking-[0.2em] text-amber-500 mb-4">PERTANYAAN 0{i+1}</h4>
+                <p className="text-xl font-bold text-indigo-950 mb-6">{item.q}</p>
+                <div className="grid gap-3">
+                  {item.o.map((opt, oi) => (
+                    <button 
+                      key={oi}
+                      onClick={() => setAnswers(prev => { let n = [...prev]; n[i] = oi; return n; })}
+                      className={`p-4 rounded-2xl text-left font-bold transition-all border-2 ${answers[i] === oi ? 'border-amber-400 bg-amber-50 text-amber-700' : 'border-slate-50 bg-slate-50 hover:border-slate-200'}`}
+                    >
+                      <span className="inline-block w-8 h-8 rounded-lg bg-white shadow-sm border border-slate-200 text-center leading-8 mr-3 text-xs">{String.fromCharCode(65 + oi)}</span>
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-12 flex justify-end">
+            <Button onClick={check} className="bg-amber-500 hover:bg-amber-600 shadow-amber-200" disabled={answers.includes(null)}>
+              SELESAIKAN MISI <Icon name="zap" size={18} />
+            </Button>
+          </div>
+        </div>
+      );
+    };
+
+    const Results = ({ student, scores }) => {
+      const total = scores.reduce((a, b) => a + b, 0);
+      const percentage = (total / 18) * 100; // Max: 6 (Cloud) + 4 (AI) + 8 (Quiz) = 18
+
+      useEffect(() => {
+        if (percentage >= 80) {
+          confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        }
+      }, []);
+
+      return (
+        <div className="min-h-screen pt-24 pb-12 flex items-center justify-center bg-[radial-gradient(circle_at_bottom_left,_var(--tw-gradient-stops))] from-emerald-100 via-slate-50 to-indigo-100">
+          <div className="max-w-2xl w-full mx-6 glass rounded-[3rem] p-12 shadow-2xl border-4 border-white text-center animate-slideUp">
+            <div className="mb-8">
+              <div className="inline-block p-6 bg-yellow-400 rounded-[2.5rem] shadow-2xl shadow-yellow-200 rotate-6 mb-8 border-4 border-white">
+                <Icon name="award" size={64} className="text-white" />
+              </div>
+              <h2 className="text-4xl font-black text-indigo-950 uppercase tracking-tighter leading-none mb-2">MISI SELESAI!</h2>
+              <p className="text-slate-500 font-bold uppercase tracking-widest text-sm">Selamat, {student.name}!</p>
+            </div>
+
+            <div className="bg-white/50 rounded-3xl p-8 border border-white mb-10">
+              <div className="flex justify-between items-center mb-4">
+                <span className="text-xs font-black uppercase text-slate-400">Skor Akhir</span>
+                <span className="text-xs font-black uppercase text-slate-400">{Math.round(percentage)}%</span>
+              </div>
+              <div className="h-6 bg-slate-200 rounded-full overflow-hidden mb-6 shadow-inner">
+                <div 
+                  className={`h-full transition-all duration-1000 ${percentage >= 70 ? 'bg-emerald-500' : percentage >= 50 ? 'bg-amber-500' : 'bg-red-500'}`}
+                  style={{ width: `${percentage}%` }}
+                ></div>
+              </div>
+              <div className="grid grid-cols-3 gap-4">
+                <div className="p-4 bg-indigo-50 rounded-2xl border border-indigo-100">
+                  <p className="text-[10px] font-black uppercase text-indigo-400 mb-1">Misi 1</p>
+                  <p className="text-2xl font-black text-indigo-900 leading-none">{scores[0]}/6</p>
+                </div>
+                <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
+                  <p className="text-[10px] font-black uppercase text-emerald-400 mb-1">Misi 2</p>
+                  <p className="text-2xl font-black text-emerald-900 leading-none">{scores[1]}/4</p>
+                </div>
+                <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100">
+                  <p className="text-[10px] font-black uppercase text-amber-400 mb-1">Misi 3</p>
+                  <p className="text-2xl font-black text-amber-900 leading-none">{scores[2]}/8</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-x-4 flex">
+              <Button onClick={() => window.print()} variant="outline" className="flex-1">
+                <Icon name="printer" size={18} className="mr-2" /> CETAK HASIL
+              </Button>
+              <Button onClick={() => window.location.reload()} variant="primary" className="flex-1">
+                BERSIHKAN DATA
+              </Button>
+            </div>
+
+            <p className="mt-8 text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em]">Era Komputasi Modern • {new Date().getFullYear()}</p>
+          </div>
+        </div>
+      );
+    };
+
+    /* ──── MAIN APP ──── */
+
+    const LKPDApp = () => {
+      const [step, setStep] = useState(0);
+      const [student, setStudent] = useState({ name: '', class: '' });
+      const [scores, setScores] = useState([]);
+
+      const handleStart = (data) => {
+        setStudent(data);
+        setStep(1);
+      };
+
+      const handleNext = (score) => {
+        setScores(prev => [...prev, score]);
+        setStep(prev => prev + 1);
+      };
+
+      return (
+        <div className="min-h-screen">
+          <Header step={step} student={student} />
+          
+          {step === 0 && <Registration onStart={handleStart} />}
+          {step === 1 && <CloudMissions onNext={handleNext} />}
+          {step === 2 && <AIArchitect onNext={handleNext} />}
+          {step === 3 && <FutureQuiz onNext={handleNext} />}
+          {step === 4 && <Results student={student} scores={scores} />}
+
+          {/* Background Decor */}
+          <div className="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+            <div className="absolute top-[-10%] right-[-5%] w-[40%] h-[40%] bg-indigo-200/20 blur-[120px] rounded-full"></div>
+            <div className="absolute bottom-[-10%] left-[-5%] w-[40%] h-[40%] bg-emerald-200/20 blur-[120px] rounded-full"></div>
+          </div>
+        </div>
+      );
+    };
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<LKPDApp />);
+  </script>
+</body>
+</html>
